@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kahve Sırası</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>☕</text></svg>">
+<style>
+  :root {
+    --bg: #f6efe6; --card: #fffaf4; --ink: #2b1d14; --muted: #8a7466;
+    --accent: #7a4a2b; --accent-soft: #ead8c6; --line: #e6d6c5;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1a130f; --card: #241a14; --ink: #f3e7da; --muted: #a8917f;
+      --accent: #e0a878; --accent-soft: #3a2a20; --line: #33261d;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; background: var(--bg); color: var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    display: flex; justify-content: center; padding: 32px 16px 48px;
+  }
+  main { width: 100%; max-width: 460px; }
+  .date { color: var(--muted); font-size: 15px; margin: 0 0 6px; text-align: center; }
+  .hero {
+    background: var(--card); border: 1px solid var(--line); border-radius: 22px;
+    padding: 30px 22px 26px; text-align: center;
+  }
+  .cup { font-size: 56px; line-height: 1; margin-bottom: 10px; }
+  .label { color: var(--muted); font-size: 15px; margin: 0; }
+  .who { font-size: 40px; font-weight: 800; margin: 6px 0 4px; letter-spacing: -0.5px; }
+  .sub { color: var(--muted); font-size: 14px; margin: 0; }
+  h2 { font-size: 14px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin: 28px 4px 10px; }
+  ul { list-style: none; margin: 0; padding: 0; background: var(--card); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+  li { display: flex; justify-content: space-between; align-items: center; padding: 13px 16px; border-top: 1px solid var(--line); font-size: 16px; }
+  li:first-child { border-top: 0; }
+  li .d { color: var(--muted); font-size: 14px; }
+  li.today { background: var(--accent-soft); font-weight: 700; }
+  li.today .d { color: var(--accent); }
+  li.off { color: var(--muted); font-style: italic; }
+  .nav { display: flex; gap: 8px; justify-content: center; margin-top: 14px; }
+  button {
+    font: inherit; font-size: 14px; color: var(--accent); background: transparent;
+    border: 1px solid var(--line); border-radius: 999px; padding: 7px 14px; cursor: pointer;
+  }
+  button:hover { background: var(--accent-soft); }
+  footer { color: var(--muted); font-size: 12px; text-align: center; margin-top: 28px; line-height: 1.5; }
+</style>
+</head>
+<body>
+<main>
+  <p class="date" id="date"></p>
+  <section class="hero">
+    <div class="cup">☕</div>
+    <p class="label" id="label">Bugün kahve sırası</p>
+    <div class="who" id="who"></div>
+    <p class="sub" id="sub"></p>
+  </section>
+  <div class="nav">
+    <button id="prev">‹ Önceki hafta</button>
+    <button id="now">Bugün</button>
+    <button id="next">Sonraki hafta ›</button>
+  </div>
+  <h2 id="weekTitle">Bu hafta</h2>
+  <ul id="week"></ul>
+  <h2>Sıradaki</h2>
+  <ul id="upcoming"></ul>
+  <footer id="foot"></footer>
+</main>
+<script>
+// ================== AYARLAR: yalnızca burayı düzenleyin ==================
+// Sıra bu listedeki sırayla döner. İsimleri değiştirin.
+const KISILER = ["Kişi 1", "Kişi 2", "Kişi 3", "Kişi 4", "Kişi 5", "Kişi 6", "Kişi 7"];
+
+// Bu tarihte (bir iş günü) listedeki ilk kişi kahve yapar. Biçim: YYYY-AA-GG
+const BASLANGIC = "2026-12-14";
+
+// Tatil günleri: o gün kimse yapmaz, sıra bir sonraki iş gününe kayar.
+const TATILLER = [
+  // "2027-01-01",
+];
+// ==========================================================================
+
+const GUNLER = ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"];
+const AYLAR = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+const tatil = new Set(TATILLER);
+
+const parse = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+const key = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const isWorkday = (d) => d.getDay() !== 0 && d.getDay() !== 6 && !tatil.has(key(d));
+const fmt = (d) => `${d.getDate()} ${AYLAR[d.getMonth()]} ${GUNLER[d.getDay()]}`;
+const start = parse(BASLANGIC);
+
+// Başlangıçtan bu güne kadar geçen iş günü sayısı (ileri veya geri)
+function workdayIndex(d) {
+  let n = 0;
+  if (d >= start) { for (let x = new Date(start); x < d; x = addDays(x, 1)) if (isWorkday(x)) n++; }
+  else { for (let x = new Date(d); x < start; x = addDays(x, 1)) if (isWorkday(x)) n--; }
+  return n;
+}
+function personOn(d) {
+  if (!isWorkday(d)) return null;
+  const i = workdayIndex(d);
+  return KISILER[((i % KISILER.length) + KISILER.length) % KISILER.length];
+}
+function nextWorkday(d) { let x = addDays(d, 1); while (!isWorkday(x)) x = addDays(x, 1); return x; }
+
+const today = new Date(); today.setHours(0, 0, 0, 0);
+let weekOffset = 0;
+
+function renderHero() {
+  document.getElementById("date").textContent = fmt(today) + " " + today.getFullYear();
+  const p = personOn(today);
+  if (p) {
+    document.getElementById("label").textContent = "Bugün kahve sırası";
+    document.getElementById("who").textContent = p;
+    const n = nextWorkday(today);
+    document.getElementById("sub").textContent = `Sonraki: ${personOn(n)} (${GUNLER[n.getDay()]})`;
+  } else {
+    const n = nextWorkday(today);
+    const why = tatil.has(key(today)) ? "Bugün tatil" : "Hafta sonu";
+    document.getElementById("label").textContent = `${why}, kahve yok 😌`;
+    document.getElementById("who").textContent = personOn(n);
+    document.getElementById("sub").textContent = `${fmt(n)} günü sırası`;
+  }
+}
+
+function renderWeek() {
+  const monday = addDays(today, -((today.getDay() + 6) % 7) + weekOffset * 7);
+  const t = weekOffset === 0 ? "Bu hafta" : weekOffset === 1 ? "Gelecek hafta" : weekOffset === -1 ? "Geçen hafta"
+    : `${monday.getDate()} ${AYLAR[monday.getMonth()]} haftası`;
+  document.getElementById("weekTitle").textContent = t;
+  const ul = document.getElementById("week");
+  ul.innerHTML = "";
+  for (let i = 0; i < 5; i++) {
+    const d = addDays(monday, i);
+    const p = personOn(d);
+    const li = document.createElement("li");
+    if (key(d) === key(today)) li.className = "today";
+    if (!p) li.className += " off";
+    li.innerHTML = `<span></span><span class="d"></span>`;
+    li.children[0].textContent = p ?? "Tatil";
+    li.children[1].textContent = (key(d) === key(today) ? "Bugün · " : "") + fmt(d);
+    ul.appendChild(li);
+  }
+}
+
+function renderUpcoming() {
+  const ul = document.getElementById("upcoming");
+  ul.innerHTML = "";
+  let d = today;
+  for (let i = 0; i < KISILER.length; i++) {
+    d = nextWorkday(d);
+    const li = document.createElement("li");
+    li.innerHTML = `<span></span><span class="d"></span>`;
+    li.children[0].textContent = personOn(d);
+    li.children[1].textContent = fmt(d);
+    ul.appendChild(li);
+  }
+}
+
+document.getElementById("prev").onclick = () => { weekOffset--; renderWeek(); };
+document.getElementById("next").onclick = () => { weekOffset++; renderWeek(); };
+document.getElementById("now").onclick = () => { weekOffset = 0; renderWeek(); };
+document.getElementById("foot").textContent =
+  `Sıra: ${KISILER.join(" → ")}. Yalnızca hafta içi, her iş günü bir kişi.`;
+
+renderHero(); renderWeek(); renderUpcoming();
+</script>
+</body>
+</html>
