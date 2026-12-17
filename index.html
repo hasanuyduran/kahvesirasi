@@ -72,10 +72,18 @@
 <script>
 // ================== AYARLAR: yalnızca burayı düzenleyin ==================
 // Sıra bu listedeki sırayla döner. İsimleri değiştirin.
-const KISILER = ["İbrahim", "Hasan", "Sertaç", "Alpaslan", "Abdullah", "Hüseyin", "Göktürk"];
+const KISILER = ["Hasan", "Sertaç", "Alpaslan", "Abdullah", "Hüseyin", "Göktürk", "Şaban Can"];
 
 // Bu tarihte (bir iş günü) listedeki ilk kişi kahve yapar. Biçim: YYYY-AA-GG
-const BASLANGIC = "2026-12-21";
+const BASLANGIC = "2027-01-12";
+
+// Sıranın dışında elle belirlenmiş günler (bunlar sıradan önce gelir). Biçim: "YYYY-AA-GG": "İsim"
+const SABIT = {
+  "2026-12-21": "İbrahim", "2026-12-22": "Hasan", "2026-12-23": "Sertaç", "2026-12-24": "Alpaslan",
+  "2026-12-25": "Abdullah", "2026-12-28": "Hüseyin", "2026-12-29": "Göktürk",
+  "2026-12-30": "Şaban Can", "2026-12-31": "Şaban Can", "2027-01-04": "Şaban Can", "2027-01-05": "Şaban Can",
+  "2027-01-06": "Şaban Can", "2027-01-07": "Şaban Can", "2027-01-08": "Şaban Can", "2027-01-11": "Şaban Can",
+};
 
 // Tatil günleri: o gün kimse yapmaz, sıra bir sonraki iş gününe kayar.
 const TATILLER = [
@@ -93,6 +101,7 @@ const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); r
 const isWorkday = (d) => d.getDay() !== 0 && d.getDay() !== 6 && !tatil.has(key(d));
 const fmt = (d) => `${d.getDate()} ${AYLAR[d.getMonth()]} ${GUNLER[d.getDay()]}`;
 const start = parse(BASLANGIC);
+const firstDay = [BASLANGIC, ...Object.keys(SABIT)].sort().map(parse)[0];
 
 // Başlangıçtan bu güne kadar geçen iş günü sayısı (ileri veya geri)
 function workdayIndex(d) {
@@ -101,9 +110,11 @@ function workdayIndex(d) {
   else { for (let x = new Date(d); x < start; x = addDays(x, 1)) if (isWorkday(x)) n--; }
   return n;
 }
-const started = (d) => d >= start;
+const started = (d) => d >= firstDay;
 function personOn(d) {
   if (!isWorkday(d) || !started(d)) return null;
+  if (SABIT[key(d)]) return SABIT[key(d)];
+  if (d < start) return null;
   const i = workdayIndex(d);
   return KISILER[((i % KISILER.length) + KISILER.length) % KISILER.length];
 }
