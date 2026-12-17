@@ -72,14 +72,14 @@
 <script>
 // ================== AYARLAR: yalnızca burayı düzenleyin ==================
 // Sıra bu listedeki sırayla döner. İsimleri değiştirin.
-const KISILER = ["Kişi 1", "Kişi 2", "Kişi 3", "Kişi 4", "Kişi 5", "Kişi 6", "Kişi 7"];
+const KISILER = ["İbrahim", "Hasan", "Sertaç", "Alpaslan", "Abdullah", "Hüseyin", "Göktürk"];
 
 // Bu tarihte (bir iş günü) listedeki ilk kişi kahve yapar. Biçim: YYYY-AA-GG
-const BASLANGIC = "2026-12-14";
+const BASLANGIC = "2026-12-21";
 
 // Tatil günleri: o gün kimse yapmaz, sıra bir sonraki iş gününe kayar.
 const TATILLER = [
-  // "2027-01-01",
+  "2027-01-01", // Yılbaşı
 ];
 // ==========================================================================
 
@@ -101,12 +101,13 @@ function workdayIndex(d) {
   else { for (let x = new Date(d); x < start; x = addDays(x, 1)) if (isWorkday(x)) n--; }
   return n;
 }
+const started = (d) => d >= start;
 function personOn(d) {
-  if (!isWorkday(d)) return null;
+  if (!isWorkday(d) || !started(d)) return null;
   const i = workdayIndex(d);
   return KISILER[((i % KISILER.length) + KISILER.length) % KISILER.length];
 }
-function nextWorkday(d) { let x = addDays(d, 1); while (!isWorkday(x)) x = addDays(x, 1); return x; }
+function nextWorkday(d) { let x = addDays(d, 1); while (!isWorkday(x) || !started(x)) x = addDays(x, 1); return x; }
 
 const today = new Date(); today.setHours(0, 0, 0, 0);
 let weekOffset = 0;
@@ -121,10 +122,10 @@ function renderHero() {
     document.getElementById("sub").textContent = `Sonraki: ${personOn(n)} (${GUNLER[n.getDay()]})`;
   } else {
     const n = nextWorkday(today);
-    const why = tatil.has(key(today)) ? "Bugün tatil" : "Hafta sonu";
-    document.getElementById("label").textContent = `${why}, kahve yok 😌`;
+    const why = !started(today) ? "Sıra henüz başlamadı" : tatil.has(key(today)) ? "Bugün tatil" : "Hafta sonu";
+    document.getElementById("label").textContent = started(today) ? `${why}, kahve yok 😌` : why;
     document.getElementById("who").textContent = personOn(n);
-    document.getElementById("sub").textContent = `${fmt(n)} günü sırası`;
+    document.getElementById("sub").textContent = started(today) ? `${fmt(n)} günü sırası` : `İlk kahve ${fmt(n)} günü`;
   }
 }
 
@@ -142,7 +143,7 @@ function renderWeek() {
     if (key(d) === key(today)) li.className = "today";
     if (!p) li.className += " off";
     li.innerHTML = `<span></span><span class="d"></span>`;
-    li.children[0].textContent = p ?? "Tatil";
+    li.children[0].textContent = p ?? (!started(d) ? "—" : "Tatil");
     li.children[1].textContent = (key(d) === key(today) ? "Bugün · " : "") + fmt(d);
     ul.appendChild(li);
   }
